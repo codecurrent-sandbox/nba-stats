@@ -16,7 +16,8 @@ RUN if [ -n "$VITE_API_URL" ]; then echo "VITE_API_URL=$VITE_API_URL" > .env.pro
 RUN npm run build
 
 # Production stage with nginx
-FROM mcr.microsoft.com/azurelinux/base/nginx:1
+# Pinned to a build that fixes CVE-2026-123633 (NGINX HTTP/2); never go below 1.30.6-2-azl3.0.20261120
+FROM mcr.microsoft.com/azurelinux/base/nginx:1.30.8-1-azl3.0.20261128
 
 WORKDIR /usr/share/nginx/html
 
@@ -25,6 +26,12 @@ COPY --from=builder /build/dist .
 
 # Copy nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+# Azure Linux's nginx.conf only includes nginx.conf.default (port 80), so load conf.d instead.
+# The grep fails the build if the base image layout changes and the include can't be swapped.
+RUN sed -i 's|include /etc/nginx/nginx.conf.default;|include /etc/nginx/conf.d/*.conf;|' /etc/nginx/nginx.conf && \
+    grep -q 'include /etc/nginx/conf.d/\*.conf;' /etc/nginx/nginx.conf && \
+    nginx -t
 
 # Ensure nginx can serve the built assets
 RUN chown -R nginx:nginx /usr/share/nginx/html && \
