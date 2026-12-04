@@ -576,7 +576,9 @@ All Docker images use **Microsoft Container Registry (MCR)** Azure Linux images 
 | Service | Build Stage | Runtime Stage |
 |---|---|---|
 | **API** | `mcr.microsoft.com/azurelinux/base/nodejs:20` | `mcr.microsoft.com/azurelinux/base/nodejs:20` |
-| **Frontend** | `mcr.microsoft.com/azurelinux/base/nodejs:20` | `mcr.microsoft.com/azurelinux/base/nginx:1` |
+| **Frontend** | `mcr.microsoft.com/azurelinux/base/nodejs:20` | `mcr.microsoft.com/azurelinux/base/nginx:1.30.8-1-azl3.0.20261128` |
+
+The frontend runtime image is pinned to an NGINX build that fixes [CVE-2026-123633](https://nvd.nist.gov/vuln/detail/CVE-2026-123633) (HTTP/2 use-after-free). When you update the tag, stay at `1.30.6-2-azl3.0.20261120` or later.
 
 ### Azure Linux Notes
 
@@ -587,6 +589,7 @@ Azure Linux images use `tdnf` (not `apk` or `apt`). Some tools need explicit ins
 | Process manager (`dumb-init`) | Download binary from [GitHub releases](https://github.com/Yelp/dumb-init/releases) |
 | User management (`groupadd`, `useradd`) | `tdnf install -y shadow-utils` |
 | HTTP client | `curl` is available; `wget` is not |
+| NGINX server config in `conf.d/` | `nginx.conf` only includes `nginx.conf.default` (port 80). The frontend Dockerfile swaps that include for `conf.d/*.conf` |
 
 ---
 
