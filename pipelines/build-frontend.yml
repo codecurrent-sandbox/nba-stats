@@ -50,6 +50,9 @@ variables:
     value: 'frontend'
   - name: skipNugetSecurityAnalysis
     value: 'true'
+  # Keep only the newest inactive revision so old, unpatched revisions are purged
+  - name: maxInactiveRevisions
+    value: '1'
 
 stages:
   # ==============================================================================
@@ -555,6 +558,11 @@ stages:
                     scriptType: 'bash'
                     scriptLocation: 'inlineScript'
                     inlineScript: |
+                      set -eo pipefail
+
+                      # --max-inactive-revisions is only in the preview containerapp extension
+                      az extension add --name containerapp --version 1.3.0b6 --allow-preview true --upgrade --only-show-errors
+
                       REGISTRY_NAME=$(az acr list --resource-group rg-nba-stats-dev --query "[0].name" -o tsv)
                       IMAGE_NAME="${REGISTRY_NAME}.azurecr.io/$(imageName):$(imageTag)"
                       
@@ -564,7 +572,18 @@ stages:
                         --name nba-stats-dev-frontend \
                         --resource-group rg-nba-stats-dev \
                         --image "$IMAGE_NAME" \
+                        --max-inactive-revisions $(maxInactiveRevisions) \
                         --output table
+
+                      # Azure purges old revisions in the background, so warn instead of failing
+                      INACTIVE=$(az containerapp revision list --all \
+                        --name nba-stats-dev-frontend \
+                        --resource-group rg-nba-stats-dev \
+                        --query "length([?properties.active==\`false\`])" -o tsv)
+                      echo "Inactive revisions: $INACTIVE (limit: $(maxInactiveRevisions))"
+                      if [ "$INACTIVE" -gt "$(maxInactiveRevisions)" ]; then
+                        echo "##vso[task.logissue type=warning]nba-stats-dev-frontend still has $INACTIVE inactive revisions; Azure has not purged them yet"
+                      fi
                       
                       echo "Deployment complete!"
 
@@ -605,6 +624,11 @@ stages:
                     scriptType: 'bash'
                     scriptLocation: 'inlineScript'
                     inlineScript: |
+                      set -eo pipefail
+
+                      # --max-inactive-revisions is only in the preview containerapp extension
+                      az extension add --name containerapp --version 1.3.0b6 --allow-preview true --upgrade --only-show-errors
+
                       REGISTRY_NAME=$(az acr list --resource-group rg-nba-stats-test --query "[0].name" -o tsv)
                       IMAGE_NAME="${REGISTRY_NAME}.azurecr.io/$(imageName):$(imageTag)"
                       
@@ -614,7 +638,18 @@ stages:
                         --name nba-stats-test-frontend \
                         --resource-group rg-nba-stats-test \
                         --image "$IMAGE_NAME" \
+                        --max-inactive-revisions $(maxInactiveRevisions) \
                         --output table
+
+                      # Azure purges old revisions in the background, so warn instead of failing
+                      INACTIVE=$(az containerapp revision list --all \
+                        --name nba-stats-test-frontend \
+                        --resource-group rg-nba-stats-test \
+                        --query "length([?properties.active==\`false\`])" -o tsv)
+                      echo "Inactive revisions: $INACTIVE (limit: $(maxInactiveRevisions))"
+                      if [ "$INACTIVE" -gt "$(maxInactiveRevisions)" ]; then
+                        echo "##vso[task.logissue type=warning]nba-stats-test-frontend still has $INACTIVE inactive revisions; Azure has not purged them yet"
+                      fi
                       
                       echo "Deployment complete!"
 
@@ -655,6 +690,11 @@ stages:
                     scriptType: 'bash'
                     scriptLocation: 'inlineScript'
                     inlineScript: |
+                      set -eo pipefail
+
+                      # --max-inactive-revisions is only in the preview containerapp extension
+                      az extension add --name containerapp --version 1.3.0b6 --allow-preview true --upgrade --only-show-errors
+
                       REGISTRY_NAME=$(az acr list --resource-group rg-nba-stats-prod --query "[0].name" -o tsv)
                       IMAGE_NAME="${REGISTRY_NAME}.azurecr.io/$(imageName):$(imageTag)"
                       
@@ -664,6 +704,17 @@ stages:
                         --name nba-stats-prod-frontend \
                         --resource-group rg-nba-stats-prod \
                         --image "$IMAGE_NAME" \
+                        --max-inactive-revisions $(maxInactiveRevisions) \
                         --output table
+
+                      # Azure purges old revisions in the background, so warn instead of failing
+                      INACTIVE=$(az containerapp revision list --all \
+                        --name nba-stats-prod-frontend \
+                        --resource-group rg-nba-stats-prod \
+                        --query "length([?properties.active==\`false\`])" -o tsv)
+                      echo "Inactive revisions: $INACTIVE (limit: $(maxInactiveRevisions))"
+                      if [ "$INACTIVE" -gt "$(maxInactiveRevisions)" ]; then
+                        echo "##vso[task.logissue type=warning]nba-stats-prod-frontend still has $INACTIVE inactive revisions; Azure has not purged them yet"
+                      fi
                       
                       echo "Deployment complete!"

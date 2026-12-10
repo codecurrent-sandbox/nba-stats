@@ -415,6 +415,10 @@ flowchart TD
 2. **Fallback to Azure CLI** — Queries `az containerapp show` for the API Container App's FQDN
 3. **Fail** — If neither source resolves a URL, the build fails
 
+### Revision Retention
+
+Each deploy stage runs `az containerapp update --max-inactive-revisions $(maxInactiveRevisions)` (default `1`). Container Apps keeps inactive revisions and their images, and security scans flag them even though they get no traffic. With a limit of 1, only the previous revision is kept for rollback; Azure purges older ones in the background, with no documented timing. The flag is in preview, so the step installs the `containerapp` CLI extension pinned to `1.3.0b6` with `--allow-preview true`. After the update, the step logs a pipeline warning (it doesn't fail) if more inactive revisions remain than the limit. Infra deploys don't set this limit, so one may reset it to Azure's default (100) until the next frontend deploy.
+
 ---
 
 ## Pipeline Orchestration — Who Triggers Who
