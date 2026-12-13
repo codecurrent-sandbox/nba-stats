@@ -29,6 +29,9 @@ const pool = new Pool({
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
+  // A query that gets no answer (e.g. the network black-holes an open connection) fails after
+  // 30s and its client is dropped from the pool, instead of hanging and exhausting the pool.
+  query_timeout: 30000,
 });
 
 // Test connection

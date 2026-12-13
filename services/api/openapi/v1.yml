@@ -60,8 +60,8 @@ paths:
     get:
       summary: Readiness check endpoint
       description: >-
-        Answers 200 when the database is reachable and 503 until then, so traffic is only routed
-        to instances that can serve data requests.
+        Answers 200 when the database is reachable and 503 until then. Meant for readiness probes,
+        so that traffic is only routed to instances that can serve data requests.
       operationId: getReady
       tags:
         - Health

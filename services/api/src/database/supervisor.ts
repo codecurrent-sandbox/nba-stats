@@ -69,9 +69,13 @@ const TRANSIENT_MESSAGE_PATTERNS = [
   /^connection terminated/i, // includes "...due to connection timeout" (what a stopped server produces)
   /^timeout exceeded when trying to connect/i,
   /^client has encountered a connection error and is not queryable/i,
+  /^query read timeout/i, // the server did not answer within the pool's query_timeout
 ];
 
 const MAX_CAUSE_DEPTH = 3;
+
+// SQLSTATE class 08 is "connection exception", except 08P01 (protocol violation), which is a bug
+const isConnectionException = (code: string) => code.startsWith('08') && code !== '08P01';
 
 /**
  * Whether the error means "the database cannot be reached right now" (as opposed
@@ -89,8 +93,7 @@ export function isTransientDatabaseError(error: unknown, depth = 0): boolean {
     errors?: unknown;
   };
 
-  // SQLSTATE class 08 is "connection exception"
-  if (typeof code === 'string' && (TRANSIENT_ERROR_CODES.has(code) || code.startsWith('08'))) {
+  if (typeof code === 'string' && (TRANSIENT_ERROR_CODES.has(code) || isConnectionException(code))) {
     return true;
   }
 
