@@ -29,6 +29,9 @@ const pool = new Pool({
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
+  // A query that gets no answer (e.g. the network black-holes an open connection) fails after
+  // 30s and its client is dropped from the pool, instead of hanging and exhausting the pool.
+  query_timeout: 30000,
 });
 
 // Test connection
@@ -52,6 +55,12 @@ export const query = async (text: string, params?: any[]) => {
     throw error;
   }
 };
+
+// Connectivity probe for health checks. Unlike query() it does not log every call, and
+// query_timeout makes pg destroy the pooled client instead of leaking it when the server hangs.
+// (A constant because @types/pg omits query_timeout from QueryConfig although pg honours it.)
+const PING_QUERY = { text: 'SELECT 1', query_timeout: 5000 };
+export const checkConnection = () => pool.query(PING_QUERY);
 
 export const getClient = () => pool.connect();
 

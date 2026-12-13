@@ -91,6 +91,12 @@ BUSINESS_RULE_VIOLATION - Request violates business rules
 RATE_LIMIT_EXCEEDED - Too many requests in time window
 ```
 
+### Service Unavailable Errors (503)
+
+```
+DATABASE_UNAVAILABLE - The database cannot be reached (still starting or temporarily down)
+```
+
 ## Example Error Responses
 
 ### Invalid Parameter
@@ -152,6 +158,20 @@ RATE_LIMIT_EXCEEDED - Too many requests in time window
       "requestId": "req-12345-67890"
     }
   }
+}
+```
+
+### Database Unavailable
+
+Returned by the `/api/v1` endpoints, together with a `Retry-After` header (in seconds), while the API cannot reach its database. The API keeps running and serves requests again on its own once the database is back. `GET /api/health` always answers 200 and reports the database state (`status: degraded`); `GET /api/ready` answers 503 until the database is reachable.
+
+This response uses the flat `error`/`message` shape that `server.js` returns, plus a `code`:
+
+```json
+{
+  "error": "Service Unavailable",
+  "code": "DATABASE_UNAVAILABLE",
+  "message": "The database is currently unavailable. Please retry shortly."
 }
 ```
 

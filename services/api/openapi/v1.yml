@@ -20,12 +20,17 @@ paths:
   /health:
     get:
       summary: Health check endpoint
+      description: >-
+        Liveness check. It answers 200 for as long as the API process is running, because the
+        container platform restarts the API when it fails. A database outage is reported through
+        `status: degraded` and `dependencies.database` instead; use `/ready` to find out whether
+        the API can serve data requests.
       operationId: getHealth
       tags:
         - Health
       responses:
         '200':
-          description: Service is healthy
+          description: Service is running
           content:
             application/json:
               schema:
@@ -50,12 +55,29 @@ paths:
                       cache:
                         type: string
                         enum: [healthy, unhealthy]
-        '503':
-          description: Service is unhealthy
+
+  /ready:
+    get:
+      summary: Readiness check endpoint
+      description: >-
+        Answers 200 when the database is reachable and 503 until then. Meant for readiness probes,
+        so that traffic is only routed to instances that can serve data requests.
+      operationId: getReady
+      tags:
+        - Health
+      responses:
+        '200':
+          description: Service is ready to serve requests
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Readiness'
+        '503':
+          description: The database is not reachable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
 
   /players:
     get:
@@ -85,6 +107,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /players/{playerId}:
     get:
@@ -109,6 +133,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /teams:
     get:
@@ -125,6 +151,8 @@ paths:
                 $ref: '#/components/schemas/TeamList'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /teams/{teamId}:
     get:
@@ -149,6 +177,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /games:
     get:
@@ -178,6 +208,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /games/{gameId}:
     get:
@@ -202,6 +234,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /stats/player/{playerId}:
     get:
@@ -230,6 +264,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
 components:
   schemas:
@@ -385,6 +421,22 @@ components:
         details:
           type: object
 
+    Readiness:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ready, not_ready]
+        timestamp:
+          type: string
+          format: date-time
+        dependencies:
+          type: object
+          properties:
+            database:
+              type: string
+              enum: [healthy, unhealthy]
+
   responses:
     BadRequest:
       description: Bad Request - Invalid parameters
@@ -395,6 +447,20 @@ components:
 
     NotFound:
       description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    ServiceUnavailable:
+      description: >-
+        Service unavailable - the database cannot be reached (still starting or temporarily down).
+        Retry after the number of seconds in the Retry-After header.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema:
+            type: integer
       content:
         application/json:
           schema:
