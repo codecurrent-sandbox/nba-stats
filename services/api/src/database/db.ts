@@ -53,6 +53,12 @@ export const query = async (text: string, params?: any[]) => {
   }
 };
 
+// Connectivity probe for health checks. Unlike query() it does not log every call, and
+// query_timeout makes pg destroy the pooled client instead of leaking it when the server hangs.
+// (A constant because @types/pg omits query_timeout from QueryConfig although pg honours it.)
+const PING_QUERY = { text: 'SELECT 1', query_timeout: 5000 };
+export const checkConnection = () => pool.query(PING_QUERY);
+
 export const getClient = () => pool.connect();
 
 export default pool;

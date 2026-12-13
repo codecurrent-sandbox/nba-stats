@@ -3,8 +3,16 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { ballDontLieAdapter } from './src/adapters/balldontlie.js';
 import { InMemoryCache } from './src/cache/InMemoryCache.js';
+import { checkConnection } from './src/database/db.js';
 import { initializeDatabase } from './src/database/init.js';
 import { repository } from './src/database/repository.js';
+import { DatabaseSupervisor } from './src/database/supervisor.js';
+import {
+  createHealthHandler,
+  createReadyHandler,
+  databaseUnavailableErrorHandler,
+  requireDatabaseInitialized
+} from './src/middleware/databaseAvailability.js';
 import { getTeamLogoUrl } from './src/utils/teamLogos.js';
 
 // Load environment variables
@@ -13,8 +21,12 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Initialize database
-await initializeDatabase();
+// Initialize the database in the background (started after the server is listening) so
+// the API keeps answering health probes, instead of crashing, while PostgreSQL is unreachable
+const database = new DatabaseSupervisor({
+  initialize: initializeDatabase,
+  ping: checkConnection
+});
 
 // Initialize cache
 const cache = new InMemoryCache(300000); // 5 minutes TTL
@@ -23,16 +35,14 @@ const cache = new InMemoryCache(300000); // 5 minutes TTL
 app.use(cors());
 app.use(express.json());
 
-// Health check endpoint
-app.get('/api/health', (req, res) => {
-  const uptime = process.uptime();
-  res.json({
-    status: 'ok',
-    timestamp: new Date().toISOString(),
-    version: '1.0.0',
-    uptime: uptime
-  });
-});
+// Health check endpoint (always 200: it is the container liveness probe)
+app.get('/api/health', createHealthHandler(database));
+
+// Readiness endpoint (503 until the database is reachable)
+app.get('/api/ready', createReadyHandler(database));
+
+// The data endpoints need the database schema
+app.use('/api/v1', requireDatabaseInitialized(database));
 
 // Players endpoints
 app.get('/api/v1/players', async (req, res, next) => {
@@ -520,6 +530,9 @@ app.use((req, res) => {
   });
 });
 
+// Database unreachable -> 503 instead of a generic 500
+app.use(databaseUnavailableErrorHandler);
+
 // Error handler
 app.use((err, req, res, next) => {
   console.error('Error:', err);
@@ -542,4 +555,11 @@ app.use((err, req, res, next) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`NBA Stats API Server running on port ${PORT}`);
   console.log(`Health check: http://localhost:${PORT}/api/health`);
+});
+
+database.start().catch((error) => {
+  // Retrying cannot fix this (bad credentials, missing database, invalid SQL): fail fast
+  // so a broken revision never becomes healthy
+  console.error('Database initialization failed, exiting:', error);
+  process.exit(1);
 });
