@@ -281,6 +281,10 @@ components:
           type: string
           format: uuid
           description: Unique player identifier
+        photoUrl:
+          type: string
+          nullable: true
+          description: Photo URL, or null when no permitted source and verified player identity mapping are available
         firstName:
           type: string
         lastName:

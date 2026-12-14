@@ -2,6 +2,7 @@
 
 export interface Player {
   id: string;
+  photoUrl: string | null;
   firstName: string;
   lastName: string;
   position: 'PG' | 'SG' | 'SF' | 'PF' | 'C';

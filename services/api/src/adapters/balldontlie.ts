@@ -1,4 +1,5 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
+import { withPlayerPhotoUrl } from '../utils/playerPhotos.js';
 
 const BALLDONTLIE_BASE_URL = 'https://api.balldontlie.io/v1';
 
@@ -156,7 +157,7 @@ export class BallDontLieAdapter {
         }
       });
 
-      const players = response.data.data.map(player => ({
+      const players = response.data.data.map(player => withPlayerPhotoUrl({
         id: player.id.toString(),
         firstName: player.first_name,
         lastName: player.last_name,
@@ -198,7 +199,7 @@ export class BallDontLieAdapter {
       const response = await this.client.get<{data: BallDontLiePlayer}>(`/players/${playerId}`);
       const player = response.data.data;
 
-      return {
+      return withPlayerPhotoUrl({
         id: player.id.toString(),
         firstName: player.first_name,
         lastName: player.last_name,
@@ -217,7 +218,7 @@ export class BallDontLieAdapter {
           abbreviation: player.team.abbreviation,
           city: player.team.city
         } : null
-      };
+      });
     } catch (error) {
       console.error(`Error fetching player ${playerId}:`, error);
       throw error;
