@@ -1,3 +1,4 @@
+// Add entries only after verifying the photo source's usage terms and player identity.
 const verifiedPhotoUrls = new Map<string, string>();
 
 export function getPlayerPhotoUrl(playerId: string): string | null {

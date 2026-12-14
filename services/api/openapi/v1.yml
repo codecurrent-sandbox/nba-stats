@@ -273,6 +273,7 @@ components:
       type: object
       required:
         - id
+        - photoUrl
         - firstName
         - lastName
         - position
@@ -284,7 +285,7 @@ components:
         photoUrl:
           type: string
           nullable: true
-          description: Photo URL, or null when no permitted source and verified player identity mapping are available
+          description: Photo URL, or null when a permitted source or verified player identity mapping is unavailable
         firstName:
           type: string
         lastName:
@@ -306,17 +307,23 @@ components:
 
     PlayerList:
       type: object
+      required:
+        - data
+        - meta
       properties:
-        items:
+        data:
           type: array
           items:
             $ref: '#/components/schemas/Player'
-        total:
-          type: integer
-        limit:
-          type: integer
-        offset:
-          type: integer
+        meta:
+          type: object
+          properties:
+            next_cursor:
+              type: integer
+            per_page:
+              type: integer
+            total:
+              type: integer
 
     Team:
       type: object
