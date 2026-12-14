@@ -14,6 +14,7 @@ import {
   requireDatabaseInitialized
 } from './src/middleware/databaseAvailability.js';
 import { getTeamLogoUrl } from './src/utils/teamLogos.js';
+import { withPlayerPhotoUrl } from './src/utils/playerPhotos.js';
 
 // Load environment variables
 dotenv.config();
@@ -59,7 +60,7 @@ app.get('/api/v1/players', async (req, res, next) => {
       
       if (!cachedData) {
         // Transform DB format to API format
-        const players = dbPlayers.map(p => ({
+        const players = dbPlayers.map(p => withPlayerPhotoUrl({
           id: p.id.toString(),
           firstName: p.first_name,
           lastName: p.last_name,
@@ -135,7 +136,7 @@ app.get('/api/v1/players/:id', async (req, res, next) => {
     const dbPlayer = await repository.getPlayerById(playerId);
     
     if (dbPlayer) {
-      const player = {
+      const player = withPlayerPhotoUrl({
         id: dbPlayer.id.toString(),
         firstName: dbPlayer.first_name,
         lastName: dbPlayer.last_name,
@@ -149,7 +150,7 @@ app.get('/api/v1/players/:id', async (req, res, next) => {
         draftRound: dbPlayer.draft_round,
         draftNumber: dbPlayer.draft_number,
         teamId: dbPlayer.team_id ? dbPlayer.team_id.toString() : null
-      };
+      });
       return res.json({ data: player });
     }
 
